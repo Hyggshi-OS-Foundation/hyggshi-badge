@@ -9,7 +9,7 @@
 
 ---
 
-## 🌟 Features
+## Features
 
 | Feature | Description |
 |---|---|
@@ -23,13 +23,13 @@
 
 ---
 
-## 🚀 Deploy to Vercel
+## Deploy to Vercel
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/yourusername/hyggshi-badge)
 
 ---
 
-## 📡 API Reference
+## API Reference
 
 ### Static Badge
 ```
@@ -136,7 +136,7 @@ GITHUB_TOKEN=your_github_personal_access_token
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 hyggshi-badge/
@@ -174,7 +174,7 @@ hyggshi-badge/
 
 ---
 
-## 🎨 Themes Preview
+## Themes Preview
 
 | Theme | Description |
 |---|---|
@@ -186,6 +186,6 @@ hyggshi-badge/
 
 ---
 
-## 📄 License
+## License
 
 MIT © Hyggshi

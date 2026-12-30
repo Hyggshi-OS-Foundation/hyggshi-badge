@@ -7,10 +7,11 @@ import BadgeCustomizer from '@/components/BadgeCustomizer';
 import TemplateGallery from '@/components/TemplateGallery';
 import ApiPlayground from '@/components/ApiPlayground';
 import CodeExportModal from '@/components/CodeExportModal';
+import FrameworkStudio from '@/components/FrameworkStudio';
 import { renderBadge } from '@/lib/renderer/svg-engine';
 import '@/app/studio.css';
 
-type MainView = 'studio' | 'templates' | 'api';
+type MainView = 'studio' | 'framework' | 'templates' | 'api';
 
 const DEFAULT_OPTIONS: BadgeOptions = {
   label: 'hyggshi',
@@ -36,6 +37,11 @@ export default function Home() {
 
   const handleApplyTemplate = useCallback((tplOptions: BadgeOptions) => {
     setOptions(tplOptions);
+    setView('studio');
+  }, []);
+
+  const handleOpenGeneralStudio = useCallback((customOpts: BadgeOptions) => {
+    setOptions(customOpts);
     setView('studio');
   }, []);
 
@@ -65,6 +71,15 @@ export default function Home() {
               id="nav-studio"
             >
               Studio
+            </button>
+            <button
+              className={`nav-link${view === 'framework' ? ' active' : ''}`}
+              onClick={() => setView('framework')}
+              id="nav-framework"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <span>✦ Framework Studio</span>
+              <span className="nav-new-badge">NEW</span>
             </button>
             <button
               className={`nav-link${view === 'templates' ? ' active' : ''}`}
@@ -168,6 +183,10 @@ export default function Home() {
             </div>
           </main>
         </div>
+      )}
+
+      {view === 'framework' && (
+        <FrameworkStudio onOpenGeneralStudio={handleOpenGeneralStudio} />
       )}
 
       {view === 'templates' && (

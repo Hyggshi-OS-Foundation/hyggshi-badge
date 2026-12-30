@@ -27,6 +27,12 @@ export function parseBadgeQuery(searchParams: URLSearchParams): BadgeOptions {
     : undefined;
   const height = searchParams.has('height') ? Number(searchParams.get('height')) : undefined;
   const animation = (searchParams.get('animation') as BadgeAnimation) || undefined;
+  const gradFrom = searchParams.get('gradientFrom') || searchParams.get('gradFrom') || undefined;
+  const gradTo = searchParams.get('gradientTo') || searchParams.get('gradTo') || undefined;
+  const gradAngle = searchParams.has('gradientAngle') || searchParams.has('gradAngle')
+    ? Number(searchParams.get('gradientAngle') || searchParams.get('gradAngle'))
+    : undefined;
+  const gradient = (gradFrom && gradTo) ? { from: gradFrom, to: gradTo, angle: gradAngle } : undefined;
 
   return {
     label,
@@ -51,15 +57,23 @@ export function parseBadgeQuery(searchParams: URLSearchParams): BadgeOptions {
     paddingX,
     height,
     animation,
+    gradient,
   };
 }
 
 export function createSvgResponse(svg: string, status: number = 200, cacheSeconds: number = 300): Response {
+  const sMaxAge = Math.max(0, Math.floor(cacheSeconds));
+  const staleWhileRevalidate = sMaxAge > 0 ? Math.min(sMaxAge * 2, 300) : 0;
+  const cacheControl =
+    sMaxAge > 0
+      ? `public, max-age=${sMaxAge}, s-maxage=${sMaxAge}, stale-while-revalidate=${staleWhileRevalidate}`
+      : 'no-cache, no-store, must-revalidate';
+
   return new Response(svg, {
     status,
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': `public, max-age=${cacheSeconds}, s-maxage=3600, stale-while-revalidate=86400`,
+      'Cache-Control': cacheControl,
       'Access-Control-Allow-Origin': '*',
     },
   });

@@ -39,6 +39,9 @@ export default function CodeExportModal({ options, onClose }: Props) {
   if (options.fontSize) params.set('fontSize', String(options.fontSize));
   if (options.height) params.set('height', String(options.height));
   if (options.glowIntensity) params.set('glowIntensity', String(options.glowIntensity));
+  if (options.gradient?.from) params.set('gradientFrom', options.gradient.from.replace('#', ''));
+  if (options.gradient?.to) params.set('gradientTo', options.gradient.to.replace('#', ''));
+  if (options.gradient?.angle !== undefined) params.set('gradientAngle', String(options.gradient.angle));
 
   const svgUrl = `${baseUrl}?${params.toString()}`;
   const altText = [options.label, options.message].filter(Boolean).join(': ');

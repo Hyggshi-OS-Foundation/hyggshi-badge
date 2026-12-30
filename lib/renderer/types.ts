@@ -1,4 +1,4 @@
-export type BadgeStyle = 'flat' | 'glass' | 'neon' | 'hyggshi' | 'custom' | 'plastic' | 'flat-square';
+export type BadgeStyle = 'flat' | 'glass' | 'neon' | 'hyggshi' | 'custom' | 'plastic' | 'flat-square' | 'gradient';
 
 export type BadgeShape = 'rounded' | 'square' | 'pill' | 'cyberpunk' | 'hexagon' | 'shield';
 

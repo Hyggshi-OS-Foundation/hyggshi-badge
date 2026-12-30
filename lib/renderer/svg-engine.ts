@@ -23,6 +23,17 @@ function escapeXml(unsafe: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function getGradientCoords(angleDeg: number = 90) {
+  const angleRad = (angleDeg * Math.PI) / 180;
+  const dx = Math.sin(angleRad);
+  const dy = -Math.cos(angleRad);
+  const x1 = Math.round(50 - dx * 50);
+  const y1 = Math.round(50 - dy * 50);
+  const x2 = Math.round(50 + dx * 50);
+  const y2 = Math.round(50 + dy * 50);
+  return { x1: `${x1}%`, y1: `${y1}%`, x2: `${x2}%`, y2: `${y2}%` };
+}
+
 export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
   const style = options.style || 'flat';
   const theme = THEMES[style] || THEMES.flat;
@@ -154,6 +165,13 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${totalWidth}" height="${height}" viewBox="0 0 ${totalWidth} ${height}" role="img" aria-label="${labelText ? `${labelText}: ` : ''}${messageText}">`;
   svg += `<title>${labelText ? `${labelText}: ` : ''}${messageText}</title>`;
 
+  // Custom / dynamic gradient definition
+  const hasCustomGrad = Boolean(options.gradient?.from && options.gradient?.to) || style === 'gradient';
+  const customGradId = `custom-grad-${uid}`;
+  const gradCoords = getGradientCoords(options.gradient?.angle ?? 135);
+  const gradFrom = normalizeColor(options.gradient?.from || options.color || '#6366f1');
+  const gradTo = normalizeColor(options.gradient?.to || options.labelColor || '#06b6d4');
+
   // Defs section
   svg += `<defs>`;
   svg += `<clipPath id="${clipId}"><path d="${badgePath}" /></clipPath>`;
@@ -187,6 +205,15 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
       <stop offset="100%" stop-color="#000000" stop-opacity="0.25" />
     </linearGradient>
   `;
+
+  if (hasCustomGrad) {
+    svg += `
+      <linearGradient id="${customGradId}" x1="${gradCoords.x1}" y1="${gradCoords.y1}" x2="${gradCoords.x2}" y2="${gradCoords.y2}">
+        <stop offset="0%" stop-color="${gradFrom}" />
+        <stop offset="100%" stop-color="${gradTo}" />
+      </linearGradient>
+    `;
+  }
 
   // Filter for Neon glow
   if (style === 'neon' || options.animation === 'glow' || style === 'glass' || style === 'hyggshi') {
@@ -236,6 +263,14 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
     } else {
       svg += `<rect width="${totalWidth}" height="${height}" fill="${messageBg}" fill-opacity="0.15" />`;
     }
+  } else if (style === 'gradient' || hasCustomGrad) {
+    if (hasLabel) {
+      svg += `<rect width="${labelWidth}" height="${height}" fill="${labelBg}" />`;
+      svg += `<rect x="${labelWidth}" width="${messageWidth}" height="${height}" fill="url(#${customGradId})" />`;
+    } else {
+      svg += `<rect width="${totalWidth}" height="${height}" fill="url(#${customGradId})" />`;
+    }
+    svg += `<rect width="${totalWidth}" height="${height}" fill="url(#glass-specular)" opacity="0.35" />`;
   } else {
     // Flat / Plastic / Standard
     if (hasLabel) {
@@ -257,17 +292,14 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
   svg += `</g>`; // End clip-path
 
   // Outer Border Stroke
-  if (borderWidth > 0 || style === 'hyggshi' || style === 'neon' || style === 'glass') {
-    const strokeColor = options.borderColor || (style === 'hyggshi' ? 'url(#hyggshi-border-grad)' : style === 'neon' ? messageBg : style === 'glass' ? 'rgba(255,255,255,0.4)' : '#475569');
+  if (borderWidth > 0 || style === 'hyggshi' || style === 'neon' || style === 'glass' || style === 'gradient') {
+    const strokeColor = options.borderColor || (style === 'hyggshi' ? 'url(#hyggshi-border-grad)' : style === 'neon' ? messageBg : style === 'glass' ? 'rgba(255,255,255,0.4)' : style === 'gradient' ? 'rgba(255,255,255,0.25)' : '#475569');
     const strokeWidth = borderWidth > 0 ? borderWidth : (style === 'neon' ? 1.5 : 1);
     const strokeDash = options.borderStyle === 'dashed' ? 'stroke-dasharray="3 3"' : '';
     svg += `<path d="${badgePath}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" ${strokeDash} />`;
   }
 
-  // Text and Icon rendering
-  svg += `<g fill="#fff" text-anchor="start" font-family="${fontFamily}" font-size="${fontSize}" font-weight="600" text-rendering="geometricPrecision">`;
-
-  // Render Icon
+  // Render Icon (isolated from text styling to preserve brand colors and default fills)
   if (hasIcon) {
     const iX = options.iconPosition === 'right' ? totalWidth - paddingX - iconWidth : iconX;
     svg += `<g transform="translate(${iX}, ${iconY})">`;
@@ -280,7 +312,9 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
     } else if (iconData) {
       svg += `<svg viewBox="${iconData.viewBox || '0 0 24 24'}" width="${iconWidth}" height="${iconWidth}" preserveAspectRatio="xMidYMid meet">`;
       if (iconData.svgContent) {
-        if (options.iconColor) {
+        const uniqueFills = new Set((iconData.svgContent.match(/fill="(#[0-9a-fA-F]{3,8})"/gi) || []));
+        const isComplex = uniqueFills.size > 1 || iconData.svgContent.includes('<linearGradient') || iconData.svgContent.includes('<mask');
+        if (options.iconColor && !isComplex) {
           svg += iconData.svgContent.replace(/fill="(#[0-9a-fA-F]{3,8})"/gi, `fill="${iconColor}"`);
         } else {
           svg += iconData.svgContent;
@@ -292,6 +326,9 @@ export function renderBadge(options: BadgeOptions): RenderedBadgeResult {
     }
     svg += `</g>`;
   }
+
+  // Text rendering (wrapped in text-styling group)
+  svg += `<g fill="#fff" text-anchor="start" font-family="${fontFamily}" font-size="${fontSize}" font-weight="600" text-rendering="geometricPrecision">`;
 
   // Render Label text with crisp shadow
   if (hasLabel) {

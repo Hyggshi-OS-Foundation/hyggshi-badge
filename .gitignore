@@ -37,3 +37,6 @@ next-env.d.ts
 
 # Local icon cache (uploaded icons stored server-side)
 .cache/
+
+# NexCode IDE data
+.nexcode

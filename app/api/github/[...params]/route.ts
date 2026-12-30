@@ -9,7 +9,18 @@ const ensureV = (tag: string | undefined | null): string => {
   return tag.startsWith('v') ? tag : 'v' + tag;
 };
 
+/** Sort releases newest-first by published_at (fallback created_at) */
+const getReleaseTimestamp = (rel: any): number => {
+  const dateStr = rel?.published_at || rel?.created_at;
+  const ts = dateStr ? Date.parse(dateStr) : 0;
+  return Number.isNaN(ts) ? 0 : ts;
+};
+
+const sortReleasesNewestFirst = (releases: any[]): any[] =>
+  [...releases].sort((a, b) => getReleaseTimestamp(b) - getReleaseTimestamp(a));
+
 export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: NextRequest,
@@ -42,6 +53,8 @@ export async function GET(
     let message = 'unknown';
     let color = queryOptions.color || '#22c55e';
     let icon = queryOptions.icon || 'github';
+
+    let cacheSeconds = 300;
 
     if (type === 'stars' || type === 'forks' || type === 'issues' || type === 'license' || type === 'pulls') {
       if (!repo) throw new Error('missing repository name');
@@ -85,7 +98,11 @@ export async function GET(
       }
     } else if (type === 'release' || type === 'tag') {
       if (!repo) throw new Error('missing repository name');
-      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, { headers, next: { revalidate: 300 } });
+      cacheSeconds = 60;
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, {
+        headers,
+        cache: 'no-store',
+      });
       if (res.ok) {
         const data = await res.json();
         label = label || 'release';
@@ -93,7 +110,10 @@ export async function GET(
         color = queryOptions.color || '#3b82f6';
       } else {
         // Fallback to tags
-        const tagsRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/tags`, { headers, next: { revalidate: 300 } });
+        const tagsRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/tags?per_page=100`, {
+          headers,
+          cache: 'no-store',
+        });
         if (!tagsRes.ok) throw new Error('No release or tag found');
         const tags = await tagsRes.json();
         label = label || (type === 'tag' ? 'tag' : 'release');
@@ -102,40 +122,67 @@ export async function GET(
       }
     } else if (type === 'downloads' || type === 'releases' || type === 'prerelease' || type === 'pre-release' || type === 'latest-prerelease') {
       if (!repo) throw new Error('missing repository name');
-      const relRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases`, { headers, next: { revalidate: 300 } });
-      if (!relRes.ok) throw new Error(`GitHub API: ${relRes.status}`);
-      const releases = await relRes.json();
+      if (type !== 'downloads') cacheSeconds = 60;
 
-      if (type === 'downloads') {
-        let totalDownloads = 0;
-        for (const rel of releases) {
-          for (const asset of rel.assets || []) {
-            totalDownloads += asset.download_count || 0;
-          }
+      if (type === 'releases') {
+        // Prefer GitHub's canonical /releases/latest endpoint so it matches the latest stable release
+        const latestRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`, {
+          headers,
+          cache: 'no-store',
+        });
+        let latestStable: any = null;
+        if (latestRes.ok) {
+          latestStable = await latestRes.json();
+        } else {
+          const relRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=100`, {
+            headers,
+            cache: 'no-store',
+          });
+          if (!relRes.ok) throw new Error(`GitHub API: ${relRes.status}`);
+          const releases = await relRes.json();
+          const stableReleases = sortReleasesNewestFirst(
+            releases.filter((r: any) => !r.prerelease && !r.draft)
+          );
+          latestStable = stableReleases[0] || null;
         }
-        label = label || 'downloads';
-        message = formatCompactNumber(totalDownloads);
-        icon = queryOptions.icon || 'github';
-        color = queryOptions.color || '#007ec6';
-      } else if (type === 'releases') {
-        const stableReleases = releases.filter((r: any) => !r.prerelease && !r.draft);
-        const latestStable = stableReleases[0];
         label = label || 'release';
         message = latestStable ? `${ensureV(latestStable.tag_name || latestStable.name)} stable` : 'none';
         icon = queryOptions.icon || 'github';
         color = queryOptions.color || '#22c55e';
-      } else if (type === 'prerelease' || type === 'pre-release') {
-        const preReleases = releases.filter((r: any) => r.prerelease && !r.draft);
-        label = label || 'pre-releases';
-        message = `${preReleases.length}`;
-        icon = queryOptions.icon || 'github';
-        color = queryOptions.color || '#f59e0b';
-      } else if (type === 'latest-prerelease') {
-        const latestPre = releases.find((r: any) => r.prerelease && !r.draft);
-        label = label || 'pre-release';
-        message = latestPre ? ensureV(latestPre.tag_name || latestPre.name) : 'none';
-        icon = queryOptions.icon || 'github';
-        color = queryOptions.color || '#f59e0b';
+      } else {
+        const relRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=100`, {
+          headers,
+          cache: 'no-store',
+        });
+        if (!relRes.ok) throw new Error(`GitHub API: ${relRes.status}`);
+        const releases = await relRes.json();
+
+        if (type === 'downloads') {
+          let totalDownloads = 0;
+          for (const rel of releases) {
+            for (const asset of rel.assets || []) {
+              totalDownloads += asset.download_count || 0;
+            }
+          }
+          label = label || 'downloads';
+          message = formatCompactNumber(totalDownloads);
+          icon = queryOptions.icon || 'github';
+          color = queryOptions.color || '#007ec6';
+        } else if (type === 'prerelease' || type === 'pre-release') {
+          const preReleases = releases.filter((r: any) => r.prerelease && !r.draft);
+          label = label || 'pre-releases';
+          message = `${preReleases.length}`;
+          icon = queryOptions.icon || 'github';
+          color = queryOptions.color || '#f59e0b';
+        } else if (type === 'latest-prerelease') {
+          const latestPre = sortReleasesNewestFirst(
+            releases.filter((r: any) => r.prerelease && !r.draft)
+          )[0];
+          label = label || 'pre-release';
+          message = latestPre ? ensureV(latestPre.tag_name || latestPre.name) : 'none';
+          icon = queryOptions.icon || 'github';
+          color = queryOptions.color || '#f59e0b';
+        }
       }
     } else if (type === 'workflow' || type === 'actions') {
       const workflowName = segments[3];
@@ -177,7 +224,7 @@ export async function GET(
       icon,
     });
 
-    return createSvgResponse(badge.svg, 200, 300);
+    return createSvgResponse(badge.svg, 200, cacheSeconds);
   } catch (err: any) {
     const fallback = renderBadge({
       label: 'github',

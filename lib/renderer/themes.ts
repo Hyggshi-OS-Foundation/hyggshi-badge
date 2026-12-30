@@ -80,6 +80,15 @@ export const THEMES: Record<BadgeStyle, ThemeDefinition> = {
     glowIntensity: 0.3,
     hasSpecular: false,
   },
+  gradient: {
+    name: 'gradient',
+    defaultLabelColor: '#0f172a',
+    defaultColor: '#6366f1',
+    defaultBorderColor: 'rgba(255, 255, 255, 0.2)',
+    borderWidth: 1,
+    glowIntensity: 0.4,
+    hasSpecular: true,
+  },
 };
 
 /**
